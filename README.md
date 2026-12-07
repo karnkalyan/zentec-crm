@@ -25,6 +25,8 @@ docker compose up -d --build
 
 The container builds the React interface, runs the Node.js API on port `4173` (`HOST=0.0.0.0`), persists the SQLite database in the `zentech_data` volume (`/app/data/zentech.sqlite`), and exposes a `/api/health` endpoint for reverse proxies (Nginx/Caddy) and Docker health checks.
 
+An Nginx site config for `crm.evergreenpharma.us` (with `client_max_body_size 15m` for Excel uploads) is included at `deploy/nginx-crm.evergreenpharma.us.conf`.
+
 ## Import the workbook
 
 In **Excel imports**, select **crm.xlsx** and choose **Import workbook**. You can also import through PowerShell before starting the app.
