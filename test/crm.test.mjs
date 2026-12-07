@@ -1,5 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import bcrypt from 'bcryptjs';
 import ExcelJS from 'exceljs';
 import { openDb } from '../server/db.mjs';
 import { importWorkbook, previewWorkbook } from '../server/import.mjs';
@@ -75,6 +79,25 @@ test('order editing replaces lines atomically and date filters return the expect
     assert.equal((await request(`/users/${createdMember.body.id}/password`, { newPassword: 'reset999' }, 'PUT')).status, 200);
     assert.equal((await request('/auth/login', { email: 'staff@zentek.com', password: 'reset999' })).status, 200);
     assert.equal((await request(`/users/${createdMember.body.id}`, {}, 'DELETE')).status, 200);
+
+    // Changing ADMIN_EMAIL / ADMIN_PASSWORD env vars syncs the configured admin on existing DB
+    const tmpDir = mkdtempSync(join(tmpdir(), 'zentech-test-'));
+    const tmpDbPath = join(tmpDir, 'test.sqlite');
+    try {
+      const db1 = openDb(tmpDbPath);
+      db1.close();
+      process.env.ADMIN_EMAIL = 'sujanbk@zentek.com';
+      process.env.ADMIN_PASSWORD = 'envpass123';
+      const db2 = openDb(tmpDbPath);
+      const synced = db2.prepare('SELECT email, password_hash, role FROM users WHERE email=?').get('sujanbk@zentek.com');
+      assert.equal(synced.role, 'admin');
+      assert.equal(bcrypt.compareSync('envpass123', synced.password_hash), true);
+      db2.close();
+    } finally {
+      delete process.env.ADMIN_EMAIL;
+      delete process.env.ADMIN_PASSWORD;
+      rmSync(tmpDir, { recursive: true, force: true });
+    }
 
     const { body: customer } = await request('/customers', { name: 'Example Customer', phone_alt: '+1 555 0100' });
     assert.equal(customer.email, '');

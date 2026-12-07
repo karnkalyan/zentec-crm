@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -118,12 +118,27 @@ function migrateAuth(db) {
       db.prepare("INSERT INTO app_meta(key, value) VALUES ('jwt_secret', ?)").run(randomBytes(48).toString('hex'));
     }
     const { count } = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+    const hasEnvAdmin = Boolean(clean(process.env.ADMIN_EMAIL) || process.env.ADMIN_PASSWORD);
+    const email = clean(process.env.ADMIN_EMAIL || 'sujan@zentek.com').toLowerCase();
+    const name = clean(process.env.ADMIN_NAME || 'Zentech Admin');
+    const password = String(process.env.ADMIN_PASSWORD || '123456');
+    const sig = hasEnvAdmin ? createHash('sha256').update(`${email}\0${password}`).digest('hex') : '';
+    const prevSig = db.prepare("SELECT value FROM app_meta WHERE key='admin_env_sig'").get()?.value || '';
+
     if (count === 0) {
-      const email = clean(process.env.ADMIN_EMAIL || 'sujan@zentek.com').toLowerCase();
-      const name = clean(process.env.ADMIN_NAME || 'Zentech Admin');
-      const password = String(process.env.ADMIN_PASSWORD || '123456');
       const hash = bcrypt.hashSync(password, 10);
       db.prepare('INSERT INTO users(name, email, password_hash, role) VALUES (?,?,?,?)').run(name, email, hash, 'admin');
+      if (sig) db.prepare("INSERT OR REPLACE INTO app_meta(key, value) VALUES ('admin_env_sig', ?)").run(sig);
+    } else if (hasEnvAdmin && sig !== prevSig) {
+      const existingUser = db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email);
+      if (!existingUser) {
+        const hash = bcrypt.hashSync(password, 10);
+        db.prepare('INSERT INTO users(name, email, password_hash, role) VALUES (?,?,?,?)').run(name, email, hash, 'admin');
+      } else if (prevSig || password !== '123456') {
+        const hash = bcrypt.hashSync(password, 10);
+        db.prepare("UPDATE users SET password_hash=?, role='admin' WHERE id=?").run(hash, existingUser.id);
+      }
+      db.prepare("INSERT OR REPLACE INTO app_meta(key, value) VALUES ('admin_env_sig', ?)").run(sig);
     }
   });
 }
