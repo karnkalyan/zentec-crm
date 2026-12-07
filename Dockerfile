@@ -3,7 +3,7 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci
+RUN npm install --no-audit --no-fund
 COPY index.html vite.config.js ./
 COPY src ./src
 COPY server ./server
@@ -17,7 +17,7 @@ ENV NODE_ENV=production \
     CRM_DB=/app/data/zentech.sqlite
 
 COPY package*.json ./
-RUN npm ci --omit=dev && mkdir -p /app/data && chown -R node:node /app
+RUN npm install --omit=dev --no-audit --no-fund && mkdir -p /app/data && chown -R node:node /app
 COPY --chown=node:node server ./server
 COPY --chown=node:node --from=builder /app/dist ./dist
 
