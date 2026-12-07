@@ -339,3 +339,37 @@
     display: none !important;
   }
 }
+
+/* ============================================================
+   Account & Admin User Management
+   ============================================================ */
+.sidebar-user-btn {
+  display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0;
+  padding: 0; border: 0; background: transparent; color: inherit; text-align: left;
+}
+.sidebar-user-btn:hover strong { color: #ffab75; }
+.account-menu-item { color: var(--canvas-ink); }
+.account-menu-item:hover, .account-menu-item[data-highlighted] { background: var(--wash); }
+
+.account-layout { display: grid; gap: 16px; max-width: 960px; }
+.account-pw-form, .account-add-user { display: grid; gap: 12px; }
+.account-pw-actions { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.account-add-user { padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.team-users-list { display: grid; gap: 8px; margin-top: 14px; }
+.team-user-row {
+  display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+  padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--glass-solid);
+}
+.team-user-info { flex: 1; min-width: 180px; }
+.team-user-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.team-user-top strong { font-size: 13.5px; color: var(--canvas-ink); }
+.team-user-info small { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; overflow-wrap: anywhere; }
+.self-badge {
+  display: inline-block; padding: 2px 7px; border-radius: 999px;
+  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  background: #e1f5ef; color: #076d56;
+}
+:root[data-theme="dark"] .self-badge { background: #143f35; color: #6de0c2; }
+.team-user-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.team-reset-form { display: flex; align-items: center; gap: 6px; margin-top: 8px; max-width: 340px; }
+.team-reset-form .ui-input { min-height: 35px; }

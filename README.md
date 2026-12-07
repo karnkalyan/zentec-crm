@@ -43,7 +43,7 @@ Twenty-seven values in Customer product contain age information and one contains
 
 ## Daily use
 
-- **Authentication**: Create an account from the **Register** tab (the first account is assigned the `admin` role) and sign in with email and password. Passwords are hashed with bcrypt and API requests are protected with signed JWT Bearer tokens.
+- **Authentication**: Public registration is disabled. On a fresh database (with no orders/customers), a default admin user is seeded (`sujan@zentek.com` / `123456`, configurable via `ADMIN_EMAIL` / `ADMIN_PASSWORD`). Sign in with email and password, then open **Account & security** inside the admin layout to change your password, create team accounts, or reset forgotten passwords. Passwords are hashed with bcrypt and API requests use signed JWT Bearer tokens.
 - **Mobile app layout**: On mobile viewports (`<= 850px`), Zentech CRM switches to a dedicated mobile app header (with quick search, theme toggle, and account menu), a fixed bottom tab bar (no hamburger menu), floating creation buttons, and tap-friendly card lists.
 - **Orders** supports search, date ranges, status filters, sorting, and pagination. To view one date, set both **From** and **To** to that date.
 - **Customers** stores primary and additional phone numbers and email addresses alongside the address and complete order history. Contact fields are optional.

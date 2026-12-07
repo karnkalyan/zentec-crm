@@ -74,23 +74,8 @@ export function createApp(db) {
   const publicUser = row => ({ id: row.id, name: row.name, email: row.email, role: row.role, created_at: row.created_at });
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-  app.post('/api/auth/register', async (req, res, next) => {
-    try {
-      const name = clean(req.body?.name).replace(/\s+/g, ' ');
-      const email = clean(req.body?.email).toLowerCase();
-      const password = String(req.body?.password ?? '');
-      if (!name || name.length > 80) throw problem(400, 'Enter your full name (1–80 characters).');
-      if (!emailPattern.test(email) || email.length > 160) throw problem(400, 'Enter a valid email address.');
-      if (password.length < 6 || password.length > 128) throw problem(400, 'Password must be at least 6 characters.');
-      const existing = db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email);
-      if (existing) throw problem(409, 'An account with this email already exists.');
-      const hash = await bcrypt.hash(password, 10);
-      const { count } = db.prepare('SELECT COUNT(*) AS count FROM users').get();
-      const role = count === 0 ? 'admin' : 'member';
-      const id = Number(db.prepare('INSERT INTO users(name, email, password_hash, role) VALUES (?,?,?,?)').run(name, email, hash, role).lastInsertRowid);
-      const user = publicUser(db.prepare('SELECT id, name, email, role, created_at FROM users WHERE id=?').get(id));
-      res.status(201).json({ token: signToken(user), user });
-    } catch (error) { next(error); }
+  app.post('/api/auth/register', (_req, _res, next) => {
+    next(problem(403, 'Public registration is disabled. Ask an administrator to create an account.'));
   });
 
   app.post('/api/auth/login', async (req, res, next) => {
@@ -126,6 +111,71 @@ export function createApp(db) {
   });
 
   app.get('/api/auth/me', (req, res) => res.json({ user: req.user }));
+
+  app.put('/api/auth/password', async (req, res, next) => {
+    try {
+      const currentPassword = String(req.body?.currentPassword ?? '');
+      const newPassword = String(req.body?.newPassword ?? '');
+      if (!currentPassword) throw problem(400, 'Enter your current password.');
+      if (newPassword.length < 6 || newPassword.length > 128) throw problem(400, 'New password must be 6–128 characters.');
+      const row = db.prepare('SELECT id, password_hash FROM users WHERE id=?').get(req.user.id);
+      if (!row || !(await bcrypt.compare(currentPassword, row.password_hash))) {
+        throw problem(400, 'Current password is incorrect.');
+      }
+      const hash = await bcrypt.hash(newPassword, 10);
+      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hash, req.user.id);
+      res.json({ ok: true });
+    } catch (error) { next(error); }
+  });
+
+  const requireAdmin = (req, _res, next) => {
+    if (req.user?.role !== 'admin') return next(problem(403, 'Admin permission required.'));
+    next();
+  };
+
+  app.get('/api/users', requireAdmin, (_req, res) => {
+    res.json(db.prepare('SELECT id, name, email, role, created_at FROM users ORDER BY id').all());
+  });
+
+  app.post('/api/users', requireAdmin, async (req, res, next) => {
+    try {
+      const name = clean(req.body?.name).replace(/\s+/g, ' ');
+      const email = clean(req.body?.email).toLowerCase();
+      const password = String(req.body?.password ?? '');
+      const role = req.body?.role === 'admin' ? 'admin' : 'member';
+      if (!name || name.length > 80) throw problem(400, 'Enter a full name (1–80 characters).');
+      if (!emailPattern.test(email) || email.length > 160) throw problem(400, 'Enter a valid email address.');
+      if (password.length < 6 || password.length > 128) throw problem(400, 'Password must be 6–128 characters.');
+      if (db.prepare('SELECT id FROM users WHERE email=? COLLATE NOCASE').get(email)) {
+        throw problem(409, 'A user with this email already exists.');
+      }
+      const hash = await bcrypt.hash(password, 10);
+      const id = Number(db.prepare('INSERT INTO users(name, email, password_hash, role) VALUES (?,?,?,?)').run(name, email, hash, role).lastInsertRowid);
+      res.status(201).json(publicUser(db.prepare('SELECT id, name, email, role, created_at FROM users WHERE id=?').get(id)));
+    } catch (error) { next(error); }
+  });
+
+  app.put('/api/users/:id/password', requireAdmin, async (req, res, next) => {
+    try {
+      const targetId = Number(req.params.id);
+      const target = db.prepare('SELECT id, name, email FROM users WHERE id=?').get(targetId);
+      if (!target) throw problem(404, 'User not found.');
+      const newPassword = String(req.body?.newPassword ?? '');
+      if (newPassword.length < 6 || newPassword.length > 128) throw problem(400, 'Password must be 6–128 characters.');
+      const hash = await bcrypt.hash(newPassword, 10);
+      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(hash, target.id);
+      res.json({ ok: true, id: target.id });
+    } catch (error) { next(error); }
+  });
+
+  app.delete('/api/users/:id', requireAdmin, (req, res) => {
+    const targetId = Number(req.params.id);
+    if (targetId === req.user.id) throw problem(400, 'You cannot delete your own active account.');
+    const target = db.prepare('SELECT id FROM users WHERE id=?').get(targetId);
+    if (!target) throw problem(404, 'User not found.');
+    db.prepare('DELETE FROM users WHERE id=?').run(targetId);
+    res.json({ id: targetId, deleted: true });
+  });
   const getCustomer = id => {
     const found = db.prepare('SELECT * FROM customers WHERE id=?').get(id);
     if (!found) throw problem(404, 'Customer not found.');

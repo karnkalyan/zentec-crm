@@ -11,6 +11,9 @@ services:
       PORT: 4173
       CRM_DB: /app/data/zentech.sqlite
       JWT_SECRET: ${JWT_SECRET:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-sujan@zentek.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-123456}
+      ADMIN_NAME: ${ADMIN_NAME:-Zentech Admin}
     volumes:
       - zentech_data:/app/data
 

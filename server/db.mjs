@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import bcrypt from 'bcryptjs';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -115,6 +116,14 @@ function migrateAuth(db) {
     const existing = db.prepare("SELECT value FROM app_meta WHERE key='jwt_secret'").get();
     if (!existing) {
       db.prepare("INSERT INTO app_meta(key, value) VALUES ('jwt_secret', ?)").run(randomBytes(48).toString('hex'));
+    }
+    const { count } = db.prepare('SELECT COUNT(*) AS count FROM users').get();
+    if (count === 0) {
+      const email = clean(process.env.ADMIN_EMAIL || 'sujan@zentek.com').toLowerCase();
+      const name = clean(process.env.ADMIN_NAME || 'Zentech Admin');
+      const password = String(process.env.ADMIN_PASSWORD || '123456');
+      const hash = bcrypt.hashSync(password, 10);
+      db.prepare('INSERT INTO users(name, email, password_hash, role) VALUES (?,?,?,?)').run(name, email, hash, 'admin');
     }
   });
 }

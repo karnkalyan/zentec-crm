@@ -53,21 +53,28 @@ test('order editing replaces lines atomically and date filters return the expect
   }
   try {
     assert.equal((await request('/orders')).status, 401);
-    const registered = await request('/auth/register', { name: 'Admin User', email: 'admin@zentech.local', password: 'secret123' });
-    assert.equal(registered.status, 201);
-    assert.equal(registered.body.user.role, 'admin');
-    assert.ok(registered.body.token);
-    const storedUser = db.prepare('SELECT password_hash FROM users WHERE email=?').get('admin@zentech.local');
-    assert.ok(storedUser.password_hash.startsWith('$2'));
-    assert.notEqual(storedUser.password_hash, 'secret123');
-    assert.equal((await request('/auth/register', { name: 'Dup', email: 'ADMIN@zentech.local', password: 'secret123' })).status, 409);
-    assert.equal((await request('/auth/login', { email: 'admin@zentech.local', password: 'wrong' })).status, 401);
-    const loggedIn = await request('/auth/login', { email: 'admin@zentech.local', password: 'secret123' });
+    assert.equal((await request('/auth/register', { name: 'Public User', email: 'pub@zentech.local', password: 'secret123' })).status, 403);
+    const storedAdmin = db.prepare('SELECT password_hash, role FROM users WHERE email=?').get('sujan@zentek.com');
+    assert.equal(storedAdmin.role, 'admin');
+    assert.ok(storedAdmin.password_hash.startsWith('$2'));
+    assert.notEqual(storedAdmin.password_hash, '123456');
+    assert.equal((await request('/auth/login', { email: 'sujan@zentek.com', password: 'wrong' })).status, 401);
+    const loggedIn = await request('/auth/login', { email: 'sujan@zentek.com', password: '123456' });
     assert.equal(loggedIn.status, 200);
     token = loggedIn.body.token;
-    assert.equal((await request('/auth/me')).body.user.email, 'admin@zentech.local');
+    assert.equal((await request('/auth/me')).body.user.email, 'sujan@zentek.com');
     const badMe = await fetch(base + '/auth/me', { headers: { Authorization: 'Bearer invalid.jwt.token' } });
     assert.equal(badMe.status, 401);
+
+    // Change own password + admin user creation & password reset
+    assert.equal((await request('/auth/password', { currentPassword: 'wrong', newPassword: 'newpass123' }, 'PUT')).status, 400);
+    assert.equal((await request('/auth/password', { currentPassword: '123456', newPassword: 'newpass123' }, 'PUT')).status, 200);
+    assert.equal((await request('/auth/login', { email: 'sujan@zentek.com', password: 'newpass123' })).status, 200);
+    const createdMember = await request('/users', { name: 'Staff User', email: 'staff@zentek.com', password: 'staff123', role: 'member' });
+    assert.equal(createdMember.status, 201);
+    assert.equal((await request(`/users/${createdMember.body.id}/password`, { newPassword: 'reset999' }, 'PUT')).status, 200);
+    assert.equal((await request('/auth/login', { email: 'staff@zentek.com', password: 'reset999' })).status, 200);
+    assert.equal((await request(`/users/${createdMember.body.id}`, {}, 'DELETE')).status, 200);
 
     const { body: customer } = await request('/customers', { name: 'Example Customer', phone_alt: '+1 555 0100' });
     assert.equal(customer.email, '');

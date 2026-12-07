@@ -6,7 +6,8 @@ import { Toaster, toast } from 'sonner';
 import { Button } from './components/ui';
 import { PaymentMethods } from './payment-methods';
 import { AuthScreen } from './auth';
-import { ArrowLeft, Boxes, ChevronRight, ClipboardList, FileUp, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, WalletCards, X } from 'lucide-react';
+import { AccountSettings } from './account';
+import { ArrowLeft, Boxes, ChevronRight, ClipboardList, FileUp, KeyRound, LayoutDashboard, LogOut, Moon, Plus, Search, Sun, Users, WalletCards, X } from 'lucide-react';
 import { Overview, Orders, Customers, Imports } from './views';
 import { CustomerEditor, CustomerPage, OrderEditor, OrderPage, PageShell, StatementPage } from './details';
 import { api, Avatar, clearToken, getToken, write } from './shared';
@@ -21,6 +22,7 @@ const pages = {
   customers: { label: 'Customers', shortLabel: 'Clients', title: 'Customers', description: 'Manage contact information and see every customer’s order history.', icon: Users },
   payments: { label: 'Payment methods', shortLabel: 'Payments', title: 'Payment methods', description: 'Add, rename, and remove the payment options used on orders.', icon: WalletCards },
   imports: { label: 'Excel imports', shortLabel: 'Imports', title: 'Excel imports', description: 'Bring existing order records into Zentech CRM.', icon: FileUp },
+  account: { label: 'Account & security', shortLabel: 'Account', title: 'Account & security', description: 'Change your password, reset forgotten passwords, and manage team access.', icon: KeyRound },
 };
 const defaultFilters = { q: '', from: '', to: '', status: '', source: '', sort: 'newest', page: 1 };
 
@@ -32,7 +34,7 @@ function readRoute() {
   return { page, id: page === 'orders' || page === 'customers' ? id : null, action, path: location.hash.slice(1) || 'overview' };
 }
 
-function AccountMenu({ user, onLogout }) {
+function AccountMenu({ user, onOpenAccount, onLogout }) {
   return <DropdownMenu.Root>
     <DropdownMenu.Trigger asChild>
       <button type="button" className="mobile-avatar-btn" aria-label="Account menu">
@@ -50,6 +52,9 @@ function AccountMenu({ user, onLogout }) {
           </div>
         </div>
         <DropdownMenu.Separator className="account-menu-sep" />
+        <DropdownMenu.Item className="account-menu-item" onSelect={onOpenAccount}>
+          <KeyRound size={15} /> {user.role === 'admin' ? 'Password & users' : 'Change password'}
+        </DropdownMenu.Item>
         <DropdownMenu.Item className="account-menu-item danger" onSelect={onLogout}>
           <LogOut size={15} /> Sign out
         </DropdownMenu.Item>
@@ -212,8 +217,10 @@ function App() {
           <Icon size={19} /><span>{label}</span>{page === key && <ChevronRight size={15} className="nav-arrow" />}</a>)}
       </nav>
       <div className="sidebar-bottom">
-        <Avatar name={user.name} id={user.id} />
-        <span className="sidebar-user"><strong>{user.name}</strong><small>{user.email}</small></span>
+        <button type="button" className="sidebar-user-btn" onClick={() => go('account')} title="Account & security">
+          <Avatar name={user.name} id={user.id} />
+          <span className="sidebar-user"><strong>{user.name}</strong><small>{user.email}</small></span>
+        </button>
         <button type="button" className="sidebar-logout" aria-label="Sign out" title="Sign out" onClick={logout}><LogOut size={16} /></button>
       </div>
     </aside>
@@ -258,7 +265,7 @@ function App() {
             <motion.button type="button" className="mobile-icon-btn" aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} whileTap={{ scale: .92 }} onClick={toggleTheme}>
               {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
             </motion.button>
-            <AccountMenu user={user} onLogout={logout} />
+            <AccountMenu user={user} onOpenAccount={() => go('account')} onLogout={logout} />
           </div>
         </div>
         <AnimatePresence initial={false}>
@@ -287,6 +294,7 @@ function App() {
               {page === 'customers' && <Customers version={version} openCustomer={customerId => go('customers/' + customerId)} openEditor={() => go('customers/new')} />}
               {page === 'payments' && <PaymentMethods version={version} refresh={refresh} />}
               {page === 'imports' && <Imports version={version} onSaved={refresh} seeOrders={seeOrders} />}
+              {page === 'account' && <AccountSettings user={user} version={version} refresh={refresh} />}
             </>}
           </motion.div>
         </AnimatePresence>
@@ -306,7 +314,7 @@ function App() {
 
     {/* Native Mobile App Bottom Navigation Bar */}
     <nav className="mobile-footer-nav no-print" aria-label="Primary mobile navigation">
-      {Object.entries(pages).map(([key, { icon: Icon, shortLabel }]) => {
+      {Object.entries(pages).filter(([key]) => key !== 'account').map(([key, { icon: Icon, shortLabel }]) => {
         const active = page === key;
         return <motion.a key={key} href={'#' + key} aria-current={active ? 'page' : undefined}
           className={'mobile-tab' + (active ? ' active' : '')} whileTap={{ scale: .9 }}>
