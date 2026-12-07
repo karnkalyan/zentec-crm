@@ -1,0 +1,18 @@
+services:
+  zentech-crm:
+    build: .
+    container_name: zentech-crm
+    restart: unless-stopped
+    ports:
+      - "${PORT:-4173}:4173"
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 4173
+      CRM_DB: /app/data/zentech.sqlite
+      JWT_SECRET: ${JWT_SECRET:-}
+    volumes:
+      - zentech_data:/app/data
+
+volumes:
+  zentech_data:

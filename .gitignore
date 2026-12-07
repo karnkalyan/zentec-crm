@@ -1,0 +1,9 @@
+node_modules/
+dist/
+data/
+*.xlsx
+*.log
+*.before-record-pages
+.env
+.env.*
+!.env.example
